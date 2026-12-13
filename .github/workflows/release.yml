@@ -1,0 +1,120 @@
+# Publish @confium/confium-wasm from this repository.
+#
+# Build model: check out the pinned Confium engine, overlay this
+# repository's wasm/ tree onto the engine's crates/confium-wasm, build
+# the multi-variant package, replay the conformance corpus, then
+# publish with npm trusted publishing (OIDC — no long-lived token).
+#
+# Trusted publisher registration required on npmjs.com for
+# @confium/confium-wasm: organization/user `confium`, repository
+# `confium-ts`, workflow filename `release.yml`, environment `npm`.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      engine_ref:
+        description: "Confium engine tag to publish against (e.g. confium-wasm-v0.10.11; defaults to engine-ref.txt)"
+        required: false
+
+permissions:
+  id-token: write # npm trusted publishing (OIDC)
+  contents: read
+
+concurrency:
+  group: release-npm
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  publish:
+    name: Build and publish @confium/confium-wasm
+    runs-on: ubuntu-latest
+    environment: npm
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve engine ref
+        id: engine
+        run: |
+          ref="${{ inputs.engine_ref }}"
+          if [ -z "$ref" ]; then
+            ref="$(grep -v '^[[:space:]]*#' engine-ref.txt | head -n 1 | tr -d '[:space:]')"
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "Engine ref: $ref"
+
+      - name: Checkout pinned Confium engine
+        uses: actions/checkout@v7
+        with:
+          repository: confium/confium
+          ref: ${{ steps.engine.outputs.ref }}
+          path: engine
+          fetch-depth: 1
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install wasm-pack
+        uses: jetli/wasm-pack-action@v0.4.0
+        with:
+          version: v0.15.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          # Trusted publishing requires Node 22.14+ / npm 11.5.1+.
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Overlay this repository's JS sources onto the engine
+        run: |
+          set -euo pipefail
+          for d in facade scripts test; do
+            mkdir -p "engine/crates/confium-wasm/$d"
+            cp -R wasm/$d/. "engine/crates/confium-wasm/$d/"
+          done
+          cp wasm/README.md engine/crates/confium-wasm/README.md
+
+      - name: Enforce per-subsystem WASM size budgets
+        working-directory: engine
+        run: node crates/confium-wasm/scripts/check-size-budgets.mjs
+
+      - name: Build multi-variant WASM package
+        working-directory: engine
+        run: node crates/confium-wasm/scripts/build-package.mjs
+
+      - name: Verify facade entrypoints and conformance corpus (ESM + CJS)
+        working-directory: engine
+        run: node --test crates/confium-wasm/test/facade.test.mjs
+
+      # Version law (owner, 2026-12-11): npm has 3 semver slots, so the
+      # patch slot carries the runtime version — the engine workspace
+      # version verbatim. wasm-pack stamps pkg/ from the crate version.
+      - name: Skip when this version is already on npm
+        working-directory: engine/crates/confium-wasm/pkg
+        run: |
+          WS=$(grep -m1 '^version = ' ../../../Cargo.toml | cut -d'"' -f2)
+          PUBLISHED=$(npm view @confium/confium-wasm version 2>/dev/null || echo "none")
+          echo "engine=$WS npm=$PUBLISHED"
+          if [ "$PUBLISHED" = "$WS" ]; then
+            echo "::notice::@confium/confium-wasm@$WS is already on npm; skipping."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: Publish to npm
+        if: env.SKIP != '1'
+        working-directory: engine/crates/confium-wasm/pkg
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          EXPECTED=$(grep -m1 '^version = ' ../../../Cargo.toml | cut -d'"' -f2)
+          echo "package=$PKG_VERSION engine=$EXPECTED"
+          test "$PKG_VERSION" = "$EXPECTED" || {
+            echo "::error::npm version $PKG_VERSION does not match the engine version $EXPECTED (version law: {enginesemver} with patch = runtime)";
+            exit 1;
+          }
+          npm publish --access public
