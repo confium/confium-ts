@@ -3,6 +3,11 @@
 Browser / Node.js **verifier** package for [Confium](https://www.confium.org/).
 WASM-bindgen surface, verifier-only by design.
 
+This README (and everything else in this directory) is canonical in
+[confium/confium-ts](https://github.com/confium/confium-ts); the Rust
+crate lives in the engine at `crates/confium-wasm`, and CI overlays
+this tree onto it for the build and conformance gates.
+
 > **Design principle:** browsers verify, servers sign. This crate exposes
 > only the operations that a browser-side consumer needs to validate
 > signatures, certificates, CMS envelopes, composite signatures, and
