@@ -24,7 +24,10 @@ jobs:
         id: engine
         run: |
           ref="${{ inputs.engine_ref }}"
-          [ -z "$ref" ] && ref="$(tr -d '[:space:]' < engine-ref.txt)"
+          if [ -z "$ref" ]; then
+            # engine-ref.txt may carry comments; take the first non-comment line.
+            ref="$(grep -v '^[[:space:]]*#' engine-ref.txt | head -n 1 | tr -d '[:space:]')"
+          fi
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
           echo "Engine ref: $ref"
 
