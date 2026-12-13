@@ -1,1 +1,4 @@
-confium-wasm-v0.10.10
+# Engine revision the CI builds the JS side against.
+# v0.10.11 tag (confium-wasm-v0.10.11) replaces this SHA once the release lands;
+# the current JS carries the brainpoolP512r1 fixture that only exists after 85ba15a.
+85ba15a3e2efd0c1e9de73919f6defdda59b321b
