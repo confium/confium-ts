@@ -1,0 +1,47 @@
+= confium-ts
+
+TypeScript/JavaScript bindings and npm packages for https://www.confium.org/[Confium]:
+
+* `@confium/confium-wasm` — the multi-variant browser/server WASM verifier (web, bundler, node; thin TypeScript facade with tree-shakable `./pqc`, `./transparency`, `./signatif`, `./pki`, `./composite` subpath exports)
+* `@confium/confium-node` — the napi-rs native addon for server-side Node.js
+
+This repository mirrors the org position of `confium-ruby` for the
+TypeScript ecosystem: it is the canonical home of everything that is
+*not* Rust — the JS facades, TypeScript types, npm package metadata,
+size budgets, and the release choreography that publishes both npm
+packages. The Rust engine (including the `confium-wasm` and
+`confium-node` *crate sources*) lives in link:https://github.com/confium/confium[confium/confium]
+and is pinned here by a version reference.
+
+== Layout
+
+[source]
+----
+wasm/
+  facade/       JS facades (.web.mjs / .node.mjs / .node.cjs) + .d.ts
+  scripts/      build-package.mjs, check-size-budgets.mjs
+  test/         facade conformance corpus tests (ESM + CJS)
+  README.md     package docs (published as the npm README)
+engine-ref.txt  pinned confium engine tag the CI builds against
+----
+
+== How CI works
+
+The CI job checks out the pinned `confium` engine, overlays this
+repository's `wasm/` tree onto the engine's `crates/confium-wasm`
+directory, and runs the full pipeline: per-subsystem size budgets,
+multi-variant package build (wasm-pack + wasm-opt -O3), and the
+conformance-corpus facade replay in ESM and CJS. This keeps the JS
+sources in this repository as the verified source of truth while the
+Rust side keeps its own crate tests.
+
+== Releases
+
+Releases follow the engine's version line: `engine-ref.txt` names the
+engine tag (e.g. `confium-wasm-v0.10.10`), and the npm package version
+is stamped from the engine's workspace version. Publication to npm uses
+OpenID trusted publishing from this repository's release workflow.
+
+== License
+
+link:LICENSE.md[Ribose BSD-2-Clause] — same as the rest of Confium.

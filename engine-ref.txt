@@ -1,0 +1,1 @@
+confium-wasm-v0.10.10

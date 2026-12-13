@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      engine_ref:
+        description: "Confium engine tag to build against (overrides engine-ref.txt)"
+        required: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-and-test:
+    name: Rehearse facade build against pinned engine
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve engine ref
+        id: engine
+        run: |
+          ref="${{ inputs.engine_ref }}"
+          [ -z "$ref" ] && ref="$(tr -d '[:space:]' < engine-ref.txt)"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "Engine ref: $ref"
+
+      - name: Checkout pinned Confium engine
+        uses: actions/checkout@v7
+        with:
+          repository: confium/confium
+          ref: ${{ steps.engine.outputs.ref }}
+          path: engine
+          fetch-depth: 1
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install wasm-pack
+        uses: jetli/wasm-pack-action@v0.4.0
+        with:
+          # Unpinned "latest" resolves tags LEXICALLY (0.9.1 > 0.15.0)
+          # and intermittently installs ancient versions that reject
+          # --no-default-features. Pin the known-good release.
+          version: v0.15.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Overlay this repository's JS sources onto the engine
+        run: |
+          set -euo pipefail
+          for d in facade scripts test; do
+            mkdir -p "engine/crates/confium-wasm/$d"
+            cp -R wasm/$d/. "engine/crates/confium-wasm/$d/"
+          done
+          cp wasm/README.md engine/crates/confium-wasm/README.md
+
+      - name: Enforce per-subsystem WASM size budgets
+        working-directory: engine
+        run: node crates/confium-wasm/scripts/check-size-budgets.mjs
+
+      - name: Build multi-variant WASM package
+        working-directory: engine
+        run: node crates/confium-wasm/scripts/build-package.mjs
+
+      - name: Verify facade entrypoints and conformance corpus (ESM + CJS)
+        working-directory: engine
+        run: node --test crates/confium-wasm/test/facade.test.mjs
+
+      - name: Inspect package
+        working-directory: engine
+        run: |
+          ls -la crates/confium-wasm/pkg/
+          cat crates/confium-wasm/pkg/BUILT_FROM.json
