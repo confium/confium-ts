@@ -1,9 +1,12 @@
 = confium-ts
 
-TypeScript/JavaScript bindings and npm packages for https://www.confium.org/[Confium]:
+TypeScript/JavaScript bindings and npm packages for https://www.confium.org/[Confium].
 
 * `@confium/confium-wasm` — the multi-variant browser/server WASM verifier (web, bundler, node; thin TypeScript facade with tree-shakable `./pqc`, `./transparency`, `./signatif`, `./pki`, `./composite` subpath exports)
 * `@confium/confium-node` — the napi-rs native addon for server-side Node.js
+  (its Rust source and npm publication remain in `confium/confium` — the
+  addon's JS surface is napi-generated from Rust, so that package stays
+  in the engine pipeline)
 
 This repository mirrors the org position of `confium-ruby` for the
 TypeScript ecosystem: it is the canonical home of everything that is
