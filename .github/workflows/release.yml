@@ -16,6 +16,12 @@ on:
       engine_ref:
         description: "Confium engine tag to publish against (e.g. confium-wasm-v0.10.11; defaults to engine-ref.txt)"
         required: false
+  schedule:
+    # The engine cannot trigger this repository cross-repo (workflow_run
+    # is same-repo only), so poll: the already-on-npm guard makes every
+    # run a no-op until engine-ref.txt names a version npm lacks. Bump
+    # engine-ref.txt as part of each engine release.
+    - cron: "45 */4 * * *"
 
 permissions:
   id-token: write # npm trusted publishing (OIDC)
