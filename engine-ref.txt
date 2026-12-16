@@ -1,4 +1,4 @@
 # Engine tag the CI and Release workflows build against. Bump with each
 # engine release (the Release workflow's already-on-npm guard makes the
 # scheduled runs no-ops until this names a version npm lacks).
-confium-wasm-v0.10.12
+confium-wasm-v0.10.13
