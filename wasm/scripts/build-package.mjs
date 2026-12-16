@@ -111,8 +111,8 @@ const pkgJson = {
   license: "BSD-2-Clause",
   repository: {
     type: "git",
-    url: "https://github.com/confium/confium.git",
-    directory: "crates/confium-wasm",
+    url: "https://github.com/confium/confium-ts.git",
+    directory: "wasm",
   },
   homepage: "https://www.confium.org/",
   sideEffects: false,
