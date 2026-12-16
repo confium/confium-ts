@@ -1,4 +1,6 @@
-# Engine tag the CI and Release workflows build against. Bump with each
-# engine release (the Release workflow's already-on-npm guard makes the
-# scheduled runs no-ops until this names a version npm lacks).
-confium-wasm-v0.10.13
+# Engine tag the CI and Release workflows build against.
+# "latest" resolves the newest confium-wasm-v* tag from confium/confium at
+# run time, so the 4-hourly Release poll publishes every engine release
+# automatically. Pin a tag here to override; the workflow_dispatch
+# engine_ref input overrides both.
+latest

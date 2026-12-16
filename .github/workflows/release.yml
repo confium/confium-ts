@@ -14,13 +14,13 @@ on:
   workflow_dispatch:
     inputs:
       engine_ref:
-        description: "Confium engine tag to publish against (e.g. confium-wasm-v0.10.11; defaults to engine-ref.txt)"
+        description: "Confium engine tag to publish against (e.g. confium-wasm-v0.10.13); defaults to engine-ref.txt ('latest' = newest confium-wasm-v* tag)"
         required: false
   schedule:
     # The engine cannot trigger this repository cross-repo (workflow_run
-    # is same-repo only), so poll: the already-on-npm guard makes every
-    # run a no-op until engine-ref.txt names a version npm lacks. Bump
-    # engine-ref.txt as part of each engine release.
+    # is same-repo only), so poll: each run resolves the newest
+    # confium-wasm-v* engine tag (engine-ref.txt = latest), and the
+    # already-on-npm guard makes runs no-ops until npm lacks that version.
     - cron: "45 */4 * * *"
 
 permissions:
@@ -49,6 +49,12 @@ jobs:
           if [ -z "$ref" ]; then
             ref="$(grep -v '^[[:space:]]*#' engine-ref.txt | head -n 1 | tr -d '[:space:]')"
           fi
+          if [ -z "$ref" ] || [ "$ref" = "latest" ]; then
+            # Resolve the newest per-crate engine wasm tag (confium-wasm-vX.Y.Z).
+            ref="$(git ls-remote --tags --refs https://github.com/confium/confium.git 'confium-wasm-v*' \
+              | awk -F/ '{print $NF}' | sort -V | tail -n 1)"
+          fi
+          test -n "$ref" || { echo "::error::could not resolve a Confium engine tag"; exit 1; }
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
           echo "Engine ref: $ref"
 
