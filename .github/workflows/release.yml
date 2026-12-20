@@ -1,4 +1,4 @@
-# Publish @confium/confium-wasm from this repository.
+# Publish confium-wasm from this repository.
 #
 # Build model: check out the pinned Confium engine, overlay this
 # repository's wasm/ tree onto the engine's crates/confium-wasm, build
@@ -6,7 +6,7 @@
 # publish with npm trusted publishing (OIDC — no long-lived token).
 #
 # Trusted publisher registration required on npmjs.com for
-# @confium/confium-wasm: organization/user `confium`, repository
+# confium-wasm: organization/user `confium`, repository
 # `confium-ts`, workflow filename `release.yml`, environment `npm`.
 name: Release
 
@@ -36,7 +36,7 @@ env:
 
 jobs:
   publish:
-    name: Build and publish @confium/confium-wasm
+    name: Build and publish confium-wasm
     runs-on: ubuntu-latest
     environment: npm
     steps:
@@ -111,10 +111,10 @@ jobs:
         working-directory: engine/crates/confium-wasm/pkg
         run: |
           WS=$(grep -m1 '^version = ' ../../../Cargo.toml | cut -d'"' -f2)
-          PUBLISHED=$(npm view @confium/confium-wasm version 2>/dev/null || echo "none")
+          PUBLISHED=$(npm view confium-wasm version 2>/dev/null || echo "none")
           echo "engine=$WS npm=$PUBLISHED"
           if [ "$PUBLISHED" = "$WS" ]; then
-            echo "::notice::@confium/confium-wasm@$WS is already on npm; skipping."
+            echo "::notice::confium-wasm@$WS is already on npm; skipping."
             echo "SKIP=1" >> "$GITHUB_ENV"
           fi
 

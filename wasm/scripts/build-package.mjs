@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Assemble the multi-variant @confium/confium-wasm npm package (issue #456):
+// Assemble the multi-variant confium-wasm npm package (issue #456):
 //   - pkg/web/     (browser ESM, --target web, wasm-opt -O3)
 //   - pkg/bundler/ (Vite/Webpack/Rollup, --target bundler, wasm-opt -O3)
 //   - pkg/node/    (Node.js CJS/ESM sync load, --target nodejs, wasm-opt -O3)
@@ -104,7 +104,7 @@ const subEntry = (name) => ({
 });
 
 const pkgJson = {
-  name: "@confium/confium-wasm",
+  name: "confium-wasm",
   version: wsVersion,
   description:
     "Browser and Node.js verifier package for Confium — ECDSA, ML-DSA (FIPS 204), SIGNATIF, composite signatures, transparency proofs, and PKI.",
@@ -175,4 +175,4 @@ const provenance = {
   built_at: new Date().toISOString(),
 };
 writeFileSync(join(outDir, "BUILT_FROM.json"), JSON.stringify(provenance, null, 2) + "\n");
-console.log("assembled @confium/confium-wasm@" + wsVersion, JSON.stringify(sizes));
+console.log("assembled confium-wasm@" + wsVersion, JSON.stringify(sizes));
