@@ -34,7 +34,8 @@ export function verify(scheme, publicKey, message, signature) {
     s === "P-256" || s === "P256" || s === "CMP20-ECDSA-P256" ||
     s === "P-384" || s === "P384" || s === "CMP20-ECDSA-P384" ||
     s === "P-521" || s === "P521" || s === "CMP20-ECDSA-P521" ||
-    s === "BP512" || s === "BRAINPOOLP512R1" || s === "CMP20-ECDSA-BP512"
+    s === "BP512" || s === "BRAINPOOLP512R1" || s === "CMP20-ECDSA-BP512" ||
+    s === "SECP256K1" || s === "CMP20-ECDSA-SECP256K1"
   ) {
     const vk = new raw.EcdsaVerifier(s);
     try {
