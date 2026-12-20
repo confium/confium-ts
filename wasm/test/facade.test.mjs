@@ -1,4 +1,4 @@
-// End-to-end tests for the multi-variant @confium/confium-wasm facade
+// End-to-end tests for the multi-variant confium-wasm facade
 // (issue #456): ESM + CJS entrypoints, per-subsystem re-exports, and all
 // 24 shared conformance corpus vectors (ECDSA P-256/384/521 + ML-DSA-44/65/87).
 import test from "node:test";
