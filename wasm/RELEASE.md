@@ -1,77 +1,41 @@
-# Releasing `confium-wasm`
+# Releasing the WASM verifier
 
-This package uses npm's **trusted publishing** model — no long-lived
-`NPM_TOKEN` secret. The setup is a one-time per-package ritual; subsequent
-releases happen automatically from the `wasm.yml` workflow on tag push.
+The WASM verifier is not a separate npm package: it ships as the
+`confium/wasm` subpath of the `confium` npm package (whose root is the
+Node.js native addon). The engine's `confium/confium` workflow
+`.github/workflows/node-publish.yml` builds this tree (overlaid onto
+`crates/confium-wasm`), installs it under `crates/confium-node/wasm/`,
+and publishes `confium` with npm **trusted publishing** — no long-lived
+`NPM_TOKEN` secret.
 
 ## First-time setup (do this once)
 
-1. **Build the package locally**:
-   ```sh
-   wasm-pack build crates/confium-wasm \
-     --target bundler \
-     --release \
-     --scope confium
-   ```
+1. **First publish of `confium` on npm** — done manually by the
+   package owner (npm trusted publishing cannot create a new package):
 
-2. **First publish (manual)** — creates the package on the npm registry:
    ```sh
-   cd crates/confium-wasm/pkg
+   cd crates/confium-node
+   npm version "$(grep -m1 '^version = ' ../../Cargo.toml | cut -d'"' -f2)" --no-git-tag-version
    npm publish --access public
    ```
-   This must be done by the npm package owner (bare package name `confium-wasm`, no scope).
 
-3. **Configure trusted publishing** on npm:
-   - Visit <https://www.npmjs.com/package/confium-wasm/access>
+2. **Configure trusted publishing** on npm for `confium`:
+   - Visit <https://www.npmjs.com/package/confium/access>
    - Under **Configured GitHub Actions**, add:
      - **Repository**: `confium/confium`
-     - **Workflow**: `.github/workflows/wasm.yml`
-     - **Environment**: `release`
-
-4. **Configure the `release` environment** on GitHub:
-   - Visit <https://github.com/confium/confium/settings/environments>
-   - Create environment `release`
-   - (Optional but recommended) Add required reviewers + deployment-branch
-     protection (`v*` tags only).
+     - **Workflow**: `.github/workflows/node-publish.yml`
+     - **Environment**: `npm`
 
 ## Subsequent releases
 
-From now on, releasing is just:
-
-```sh
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-The `wasm.yml` workflow will:
-1. Build the WASM package via `wasm-pack`
-2. Request an OIDC token from GitHub Actions
-3. Publish to npm with `--provenance` (so consumers can verify the
-   published tarball was built from this repo's source)
+Every engine release (the Release workflow) triggers `node-publish.yml`;
+the version guard skips a version that is already on npm, otherwise the
+workflow builds the native binaries and this WASM verifier and publishes
+`confium@<workspace version>`.
 
 ## Verifying a release
 
-Once published, consumers can install:
-
 ```sh
-npm install confium-wasm
+npm install confium
+npm view confium --json | jq '.dist.attestation'
 ```
-
-And check provenance:
-
-```sh
-npm view confium-wasm --json | jq '.dist.attestation'
-```
-
-## Why trusted publishing?
-
-The classic flow (long-lived `NPM_TOKEN` secret) has two problems:
-- The token leaks if the repo is compromised.
-- The token expires and breaks releases silently.
-
-Trusted publishing fixes both: npm trusts a *transient* OIDC token
-minted by GitHub Actions for this specific workflow + environment. No
-secret to leak, nothing to expire.
-
-See <https://docs.npmjs.com/guides/open-source-from-github#enabling-trusted-publishing-on-npm>
-for npm's docs on this flow.

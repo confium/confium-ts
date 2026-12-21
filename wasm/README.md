@@ -1,7 +1,10 @@
-# confium-wasm
+# `confium/wasm` — WASM verifier package for Confium
 
-Browser / Node.js **verifier** package for [Confium](https://www.confium.org/).
-WASM-bindgen surface, verifier-only by design.
+Browser / Node.js **verifier** surface for [Confium](https://www.confium.org/).
+WASM-bindgen surface, verifier-only by design. It ships as the `confium/wasm`
+subpath of the [`confium`](https://www.npmjs.com/package/confium) npm package:
+the package root is the Node.js native addon (server-side signing), and
+`confium/wasm` is this multi-variant WASM verifier (web, bundler, node).
 
 This README (and everything else in this directory) is canonical in
 [confium/confium-ts](https://github.com/confium/confium-ts); the Rust
@@ -26,13 +29,17 @@ this tree onto it for the build and conformance gates.
 ## Usage (from JS/TS)
 
 ```js
-import init, { CompositeSignature, verify_ed25519 } from "confium-wasm";
+import init, { verify } from "confium/wasm";
 
 await init();
 
-const sig = CompositeSignature.from_json(jsonString);
-const ok = sig.verify(messageBytes);  // -> { all_verified: bool, per_component: [...] }
+const ok = verify("CMP20-ECDSA-P256", publicKey, message, signature);
 ```
+
+Per-subsystem entrypoints are available as `confium/wasm/transparency`,
+`confium/wasm/signatif`, `confium/wasm/pki`, `confium/wasm/composite`,
+`confium/wasm/pqc`; raw framework bindings as `confium/wasm/web`,
+`confium/wasm/bundler`, `confium/wasm/node`.
 
 ## Crate features
 
@@ -52,8 +59,8 @@ tree-shake. All are on by default for out-of-the-box ergonomics.
 wasm-pack build crates/confium-wasm --target web --release --scope confium
 ```
 
-Output lands in `crates/confium-wasm/pkg/`, ready for npm publish as
-`confium-wasm`.
+Output lands in `crates/confium-wasm/pkg/`; the engine's `node-publish.yml`
+installs it under `confium/wasm` in the `confium` npm package tarball.
 
 ## License
 
