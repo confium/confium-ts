@@ -234,7 +234,7 @@ jobs:
         working-directory: engine/crates/confium-node
         run: |
           node -e 'const w = require("./wasm/index.node.cjs"); if (typeof w.verify !== "function") process.exit(1); console.log("wasm verifier cjs", w.version())'
-          node --input-type=module -e 'import w from "./wasm/index.node.mjs"; if (typeof w.verify !== "function") process.exit(1); console.log("wasm verifier esm", w.version())'
+          node --input-type=module -e 'import * as w from "./wasm/index.node.mjs"; if (typeof w.verify !== "function") process.exit(1); console.log("wasm verifier esm", w.version())'
 
       - name: Skip when this version is already on npm
         working-directory: engine/crates/confium-node
