@@ -219,6 +219,18 @@ jobs:
           test -f "$PKG/wasm/index.node.mjs"
           test -f "$PKG/wasm/web/confium_wasm_bg.wasm"
 
+      # npm provenance validates package.json repository.url against the
+      # repository that ran the workflow (confium/confium-ts).
+      - name: Point package.json repository at this repository (npm provenance)
+        working-directory: engine/crates/confium-node
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            pkg.repository = { type: "git", url: "https://github.com/confium/confium-ts.git", directory: "wasm" };
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+          '
+
       # Version law (owner, 2026-12-11): npm has 3 semver slots, so the
       # patch slot carries the runtime version — the engine workspace
       # version verbatim. Derived from the engine workspace at publish
