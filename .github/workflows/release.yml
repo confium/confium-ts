@@ -1,0 +1,261 @@
+# Publish @confium/confium to npm — one package, two JavaScript surfaces:
+#   @confium/confium        — the napi-rs Node.js native addon (server-side signing)
+#   @confium/confium/wasm   — the multi-variant WASM verifier (web/bundler/node)
+#
+# Build model: check out the pinned Confium engine, build the napi binary
+# on each target platform, overlay this repository's wasm/ tree onto the
+# engine's crates/confium-wasm for the multi-variant WASM package, assemble
+# both into the engine's crates/confium-node package, then publish with
+# npm trusted publishing (OIDC — no long-lived token).
+#
+# Trusted publisher registration on npmjs.com for @confium/confium:
+# organization/user `confium`, repository `confium-ts`, workflow filename
+# `release.yml`, environment `npm`.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      engine_ref:
+        description: "Confium engine ref to publish against (tag, branch or commit); defaults to engine-ref.txt ('latest' = newest confium-wasm-v* tag)"
+        required: false
+  schedule:
+    # The engine cannot trigger this repository cross-repo (workflow_run
+    # is same-repo only), so poll: each run resolves the newest
+    # confium-wasm-v* engine tag (engine-ref.txt = latest), and the
+    # already-on-npm guard makes runs no-ops until npm lacks that version.
+    - cron: "45 */4 * * *"
+
+permissions:
+  id-token: write # npm trusted publishing (OIDC)
+  contents: read
+
+concurrency:
+  group: release-npm
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  resolve:
+    name: Resolve engine ref
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.engine.outputs.ref }}
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve engine ref
+        id: engine
+        run: |
+          ref="${{ inputs.engine_ref }}"
+          if [ -z "$ref" ]; then
+            ref="$(grep -v '^[[:space:]]*#' engine-ref.txt | head -n 1 | tr -d '[:space:]')"
+          fi
+          if [ -z "$ref" ] || [ "$ref" = "latest" ]; then
+            # Resolve the newest per-crate engine wasm tag (confium-wasm-vX.Y.Z).
+            ref="$(git ls-remote --tags --refs https://github.com/confium/confium.git 'confium-wasm-v*' \
+              | awk -F/ '{print $NF}' | sort -V | tail -n 1)"
+          fi
+          test -n "$ref" || { echo "::error::could not resolve a Confium engine tag"; exit 1; }
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "Engine ref: $ref"
+
+      - name: Verify the engine ref carries the combined @confium/confium package
+        id: check
+        run: |
+          ref="${{ steps.engine.outputs.ref }}"
+          NAME=$(curl -fsSL "https://raw.githubusercontent.com/confium/confium/${ref}/crates/confium-node/package.json" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"])' 2>/dev/null || echo "unknown")
+          echo "engine ref $ref package name: $NAME"
+          if [ "$NAME" != "@confium/confium" ]; then
+            echo "::notice::engine ref $ref predates the combined @confium/confium package ($NAME); nothing to publish — dispatch with engine_ref=<ref> once a release includes it."
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=0" >> "$GITHUB_OUTPUT"
+          fi
+
+  binaries:
+    name: binary — ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    needs: [resolve]
+    if: needs.resolve.outputs.skip != '1'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64-gnu
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - platform: linux-arm64-gnu
+            os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+          - platform: darwin-x64
+            os: macos-15-intel
+            target: x86_64-apple-darwin
+          - platform: darwin-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+          - platform: win32-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+    steps:
+      - name: Checkout pinned Confium engine
+        uses: actions/checkout@v7
+        with:
+          repository: confium/confium
+          ref: ${{ needs.resolve.outputs.ref }}
+          path: engine
+          fetch-depth: 1
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build the napi binding
+        working-directory: engine
+        run: cargo build -p confium-node --release --target ${{ matrix.target }}
+
+      - name: Stage the binary
+        shell: bash
+        run: |
+          mkdir -p dist/binaries
+          SRC="engine/target/${{ matrix.target }}/release"
+          case "${{ matrix.platform }}" in
+            win32-*) FILE="confium_node.dll" ;;
+            darwin-*) FILE="libconfium_node.dylib" ;;
+            *) FILE="libconfium_node.so" ;;
+          esac
+          cp "$SRC/$FILE" "dist/binaries/${{ matrix.platform }}.node"
+          ls -la dist/binaries/
+
+      - name: Upload the binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: binary-${{ matrix.platform }}
+          path: dist/binaries/*.node
+          if-no-files-found: error
+
+  publish:
+    name: Build and publish @confium/confium
+    runs-on: ubuntu-latest
+    needs: [resolve, binaries]
+    if: needs.resolve.outputs.skip != '1'
+    environment: npm
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Checkout pinned Confium engine
+        uses: actions/checkout@v7
+        with:
+          repository: confium/confium
+          ref: ${{ needs.resolve.outputs.ref }}
+          path: engine
+          fetch-depth: 1
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install wasm-pack
+        uses: jetli/wasm-pack-action@v0.4.0
+        with:
+          # Unpinned "latest" resolves tags LEXICALLY (0.9.1 > 0.15.0)
+          # and intermittently installs ancient versions that reject
+          # --no-default-features. Pin the known-good release.
+          version: v0.15.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          # Trusted publishing requires Node 22.14+ / npm 11.5.1+.
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Overlay this repository's JS sources onto the engine
+        run: |
+          set -euo pipefail
+          for d in facade scripts test; do
+            mkdir -p "engine/crates/confium-wasm/$d"
+            cp -R wasm/$d/. "engine/crates/confium-wasm/$d/"
+          done
+          cp wasm/README.md engine/crates/confium-wasm/README.md
+
+      - name: Enforce per-subsystem WASM size budgets
+        working-directory: engine
+        run: node crates/confium-wasm/scripts/check-size-budgets.mjs
+
+      - name: Build multi-variant WASM package
+        working-directory: engine
+        run: node crates/confium-wasm/scripts/build-package.mjs
+
+      - name: Verify facade entrypoints and conformance corpus (ESM + CJS)
+        working-directory: engine
+        run: node --test crates/confium-wasm/test/facade.test.mjs
+
+      - name: Collect platform binaries
+        uses: actions/download-artifact@v8
+        with:
+          pattern: binary-*
+          path: dist
+
+      - name: Assemble @confium/confium
+        run: |
+          set -euo pipefail
+          PKG=engine/crates/confium-node
+          mkdir -p "$PKG/binaries" "$PKG/wasm"
+          find dist -name '*.node' -exec mv {} "$PKG/binaries/" \;
+          cp -R engine/crates/confium-wasm/pkg/. "$PKG/wasm/"
+          # The combined package is governed by this package.json; drop
+          # the standalone confium-wasm manifest written by the builder.
+          rm -f "$PKG/wasm/package.json"
+          ls -la "$PKG/binaries" "$PKG/wasm"
+          test -f "$PKG/binaries/linux-x64-gnu.node"
+          test -f "$PKG/binaries/darwin-arm64.node"
+          test -f "$PKG/wasm/index.node.mjs"
+          test -f "$PKG/wasm/web/confium_wasm_bg.wasm"
+
+      # Version law (owner, 2026-12-11): npm has 3 semver slots, so the
+      # patch slot carries the runtime version — the engine workspace
+      # version verbatim. Derived from the engine workspace at publish
+      # time so the committed literal cannot rot between releases.
+      - name: Apply the version law
+        working-directory: engine/crates/confium-node
+        run: |
+          WS=$(grep -m1 '^version = ' ../../Cargo.toml | cut -d'"' -f2)
+          npm version "$WS" --no-git-tag-version
+          echo "npm version set to $WS (engine workspace)"
+
+      - name: Smoke — load the WASM verifier (ESM + CJS)
+        working-directory: engine/crates/confium-node
+        run: |
+          node -e 'const w = require("./wasm/index.node.cjs"); if (typeof w.verify !== "function") process.exit(1); console.log("wasm verifier cjs", w.version())'
+          node --input-type=module -e 'import w from "./wasm/index.node.mjs"; if (typeof w.verify !== "function") process.exit(1); console.log("wasm verifier esm", w.version())'
+
+      - name: Skip when this version is already on npm
+        working-directory: engine/crates/confium-node
+        run: |
+          WS=$(grep -m1 '^version = ' ../../Cargo.toml | cut -d'"' -f2)
+          PUBLISHED=$(npm view @confium/confium version 2>/dev/null || echo "none")
+          echo "engine=$WS npm=$PUBLISHED"
+          if [ "$PUBLISHED" = "$WS" ]; then
+            echo "::notice::@confium/confium@$WS is already on npm; skipping."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: Publish to npm
+        if: env.SKIP != '1'
+        working-directory: engine/crates/confium-node
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          EXPECTED=$(grep -m1 '^version = ' ../../Cargo.toml | cut -d'"' -f2)
+          echo "package=$PKG_VERSION engine=$EXPECTED"
+          test "$PKG_VERSION" = "$EXPECTED" || {
+            echo "::error::npm version $PKG_VERSION does not match the engine version $EXPECTED (version law: {enginesemver} with patch = runtime)";
+            exit 1;
+          }
+          npm publish --access public

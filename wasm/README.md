@@ -1,10 +1,10 @@
-# `confium/wasm` — WASM verifier package for Confium
+# `@confium/confium/wasm` — WASM verifier package for Confium
 
 Browser / Node.js **verifier** surface for [Confium](https://www.confium.org/).
-WASM-bindgen surface, verifier-only by design. It ships as the `confium/wasm`
-subpath of the [`confium`](https://www.npmjs.com/package/confium) npm package:
+WASM-bindgen surface, verifier-only by design. It ships as the `@confium/confium/wasm`
+subpath of the [`@confium/confium`](https://www.npmjs.com/package/@confium/confium) npm package:
 the package root is the Node.js native addon (server-side signing), and
-`confium/wasm` is this multi-variant WASM verifier (web, bundler, node).
+`@confium/confium/wasm` is this multi-variant WASM verifier (web, bundler, node).
 
 This README (and everything else in this directory) is canonical in
 [confium/confium-ts](https://github.com/confium/confium-ts); the Rust
@@ -29,17 +29,17 @@ this tree onto it for the build and conformance gates.
 ## Usage (from JS/TS)
 
 ```js
-import init, { verify } from "confium/wasm";
+import init, { verify } from "@confium/confium/wasm";
 
 await init();
 
 const ok = verify("CMP20-ECDSA-P256", publicKey, message, signature);
 ```
 
-Per-subsystem entrypoints are available as `confium/wasm/transparency`,
-`confium/wasm/signatif`, `confium/wasm/pki`, `confium/wasm/composite`,
-`confium/wasm/pqc`; raw framework bindings as `confium/wasm/web`,
-`confium/wasm/bundler`, `confium/wasm/node`.
+Per-subsystem entrypoints are available as `@confium/confium/wasm/transparency`,
+`@confium/confium/wasm/signatif`, `@confium/confium/wasm/pki`, `@confium/confium/wasm/composite`,
+`@confium/confium/wasm/pqc`; raw framework bindings as `@confium/confium/wasm/web`,
+`@confium/confium/wasm/bundler`, `@confium/confium/wasm/node`.
 
 ## Crate features
 
@@ -59,8 +59,8 @@ tree-shake. All are on by default for out-of-the-box ergonomics.
 wasm-pack build crates/confium-wasm --target web --release --scope confium
 ```
 
-Output lands in `crates/confium-wasm/pkg/`; the engine's `node-publish.yml`
-installs it under `confium/wasm` in the `confium` npm package tarball.
+Output lands in `crates/confium-wasm/pkg/`; this repository's `release.yml`
+installs it under `wasm/` in the `@confium/confium` npm package tarball.
 
 ## License
 

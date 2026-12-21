@@ -1,41 +1,41 @@
-# Releasing the WASM verifier
+# Releasing `@confium/confium`
 
-The WASM verifier is not a separate npm package: it ships as the
-`confium/wasm` subpath of the `confium` npm package (whose root is the
-Node.js native addon). The engine's `confium/confium` workflow
-`.github/workflows/node-publish.yml` builds this tree (overlaid onto
-`crates/confium-wasm`), installs it under `crates/confium-node/wasm/`,
-and publishes `confium` with npm **trusted publishing** — no long-lived
-`NPM_TOKEN` secret.
+`@confium/confium` is one npm package with two surfaces: the napi-rs
+Node.js native addon at the package root and the multi-variant WASM
+verifier at `@confium/confium/wasm`. This repository's
+`.github/workflows/release.yml` builds both — it checks out the pinned
+Confium engine, builds the native binaries on every platform, overlays
+this repository's `wasm/` tree onto `crates/confium-wasm` for the WASM
+package, assembles them into `crates/confium-node`, and publishes with
+npm **trusted publishing** (OIDC — no long-lived `NPM_TOKEN` secret).
 
-## First-time setup (do this once)
+## Trusted publisher
 
-1. **First publish of `confium` on npm** — done manually by the
-   package owner (npm trusted publishing cannot create a new package):
+Configured on npmjs.com for `@confium/confium`
+(<https://www.npmjs.com/package/@confium/confium/access>):
 
-   ```sh
-   cd crates/confium-node
-   npm version "$(grep -m1 '^version = ' ../../Cargo.toml | cut -d'"' -f2)" --no-git-tag-version
-   npm publish --access public
-   ```
+- **Organization**: `confium`
+- **Repository**: `confium/confium-ts`
+- **Workflow**: `.github/workflows/release.yml`
+- **Environment**: `npm`
 
-2. **Configure trusted publishing** on npm for `confium`:
-   - Visit <https://www.npmjs.com/package/confium/access>
-   - Under **Configured GitHub Actions**, add:
-     - **Repository**: `confium/confium`
-     - **Workflow**: `.github/workflows/node-publish.yml`
-     - **Environment**: `npm`
+## Releasing
 
-## Subsequent releases
+Dispatch the workflow against the engine ref to publish (a tag such as
+`confium-wasm-v0.10.15`, or `main`):
 
-Every engine release (the Release workflow) triggers `node-publish.yml`;
-the version guard skips a version that is already on npm, otherwise the
-workflow builds the native binaries and this WASM verifier and publishes
-`confium@<workspace version>`.
+```sh
+gh workflow run Release --repo confium/confium-ts -f engine_ref=<engine-ref>
+```
+
+The 4-hourly schedule resolves the newest `confium-wasm-v*` engine tag
+(`engine-ref.txt` = `latest`) and skips when that version is already on
+npm or predates the combined package. The npm version is stamped from
+the engine workspace version (version law: patch = runtime).
 
 ## Verifying a release
 
 ```sh
-npm install confium
-npm view confium --json | jq '.dist.attestation'
+npm install @confium/confium
+npm view @confium/confium --json | jq '.dist.attestation'
 ```
