@@ -2,16 +2,15 @@
 
 TypeScript/JavaScript bindings and npm packages for https://www.confium.org/[Confium].
 
-One npm package, `confium`, carries both JavaScript surfaces:
+One npm package, `@confium/confium`, carries both JavaScript surfaces:
 
-* `confium` (package root) — the napi-rs native addon for server-side Node.js
-  (its Rust source and npm publication remain in `confium/confium` — the
-  addon's JS surface is napi-generated from Rust, so that package stays
-  in the engine pipeline)
-* `confium/wasm` — the multi-variant browser/server WASM verifier (web,
+* `@confium/confium` (package root) — the napi-rs native addon for server-side Node.js
+  (its Rust source lives in `confium/confium` — the
+  addon's JS surface is napi-generated from Rust)
+* `@confium/confium/wasm` — the multi-variant browser/server WASM verifier (web,
   bundler, node; thin TypeScript facade with tree-shakable `./pqc`,
   `./transparency`, `./signatif`, `./pki`, `./composite` subpaths nested
-  under `confium/wasm/...`)
+  under `@confium/confium/wasm/...`)
 
 This repository mirrors the org position of `confium-ruby` for the
 TypeScript ecosystem: it is the canonical home of everything that is
@@ -19,8 +18,9 @@ TypeScript ecosystem: it is the canonical home of everything that is
 size budgets, and the WASM conformance gates. The Rust engine
 (including the `confium-wasm` and `confium-node` *crate sources*) lives
 in link:https://github.com/confium/confium[confium/confium] and is
-pinned here by a version reference; the engine's `node-publish.yml`
-builds this tree into the `confium` npm package.
+pinned here by a version reference; this repository's `release.yml`
+builds this tree and the engine's native binaries into the
+`@confium/confium` npm package.
 
 == Layout
 
@@ -47,10 +47,10 @@ Rust side keeps its own crate tests.
 == Releases
 
 Releases follow the engine's version line: `engine-ref.txt` names the
-engine tag (e.g. `confium-wasm-v0.10.10`), and the `confium` npm
-package version is stamped from the engine's workspace version. The
-engine's `node-publish.yml` builds this repository's `wasm/` tree into
-`confium/wasm` and publishes the combined `confium` package via npm
+engine tag (e.g. `confium-wasm-v0.10.10`), and the `@confium/confium`
+npm package version is stamped from the engine's workspace version. This
+repository's `release.yml` builds the native binaries and this
+repository's `wasm/` tree, and publishes the combined package via npm
 trusted publishing.
 
 == License
